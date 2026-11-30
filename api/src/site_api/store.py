@@ -9,7 +9,7 @@ from typing import Any, Protocol
 Visit = dict[str, str]
 
 # network is Cloudflare's asOrganization (e.g. "DigitalOcean") and bot the label
-# from bots.classify ("" for people), both logged since migration 0004; older
+# from bots.classify ("" for people), both logged since migration 0005; older
 # visits have "" network and get their bot label from scripts/bot_patterns.py.
 FIELDS = (
     "ip", "country", "region", "city", "path", "referrer", "userAgent", "ts", "network", "bot",
