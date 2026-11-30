@@ -6,13 +6,14 @@ them after VISIT_RETENTION_DAYS.
 
 from typing import Any, Protocol
 
-from . import bots
-
 Visit = dict[str, str]
 
-# network is Cloudflare's asOrganization (e.g. "DigitalOcean"), logged since
-# migration 0004; older visits have "".
-FIELDS = ("ip", "country", "region", "city", "path", "referrer", "userAgent", "ts", "network")
+# network is Cloudflare's asOrganization (e.g. "DigitalOcean") and bot the label
+# from bots.classify ("" for people), both logged since migration 0004; older
+# visits have "" network and get their bot label from scripts/bot_patterns.py.
+FIELDS = (
+    "ip", "country", "region", "city", "path", "referrer", "userAgent", "ts", "network", "bot",
+)  # fmt: skip
 # Visit field -> D1 column
 COLUMNS = {field: "user_agent" if field == "userAgent" else field for field in FIELDS}
 
@@ -20,11 +21,10 @@ INSERT_VISIT = (
     f"INSERT OR REPLACE INTO visits (id, {', '.join(COLUMNS.values())}) "
     f"VALUES (?, {', '.join('?' for _ in FIELDS)})"
 )
-HUMANS_ONLY = f"WHERE {bots.human_sql()}"
 
 
 def recent_visits_sql(humans_only: bool = False) -> str:
-    where = HUMANS_ONLY if humans_only else ""
+    where = "WHERE bot = ''" if humans_only else ""
     return (
         f"SELECT {', '.join(COLUMNS.values())} FROM visits {where} "
         "ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?"
@@ -32,7 +32,8 @@ def recent_visits_sql(humans_only: bool = False) -> str:
 
 
 def count_visits_sql(humans_only: bool = False) -> str:
-    return f"SELECT COUNT(*) AS n FROM visits {HUMANS_ONLY if humans_only else ''}"
+    where = "WHERE bot = ''" if humans_only else ""
+    return f"SELECT COUNT(*) AS n FROM visits {where}"
 
 
 # Snek-VG scoreboard entry, as stored.
@@ -62,7 +63,9 @@ class Store(Protocol):
     async def recent_visits(
         self, limit: int, offset: int = 0, humans_only: bool = False
     ) -> list[Visit]:
-        """Newest first, skipping the first offset; humans_only leaves out bots.classify() hits."""
+        """Newest first, skipping the first offset, each with its "bot" label.
+
+        humans_only leaves out visits with a bot label."""
         ...
 
     async def count_visits(self, humans_only: bool = False) -> int: ...
@@ -212,20 +215,14 @@ class MemoryStore:
     async def recent_visits(
         self, limit: int, offset: int = 0, humans_only: bool = False
     ) -> list[Visit]:
-        mine = self._visits(humans_only)
-        return sorted(mine, key=lambda v: v["ts"], reverse=True)[offset : offset + limit]
+        mine = sorted(self._visits(humans_only), key=lambda v: v["ts"], reverse=True)
+        return mine[offset : offset + limit]
 
     async def count_visits(self, humans_only: bool = False) -> int:
         return len(self._visits(humans_only))
 
     def _visits(self, humans_only: bool) -> list[Visit]:
-        if not humans_only:
-            return self.visits
-        return [
-            v
-            for v in self.visits
-            if not bots.classify(v.get("userAgent", ""), v.get("network", ""))
-        ]
+        return [v for v in self.visits if not humans_only or not v.get("bot")]
 
     async def delete_visits_before(self, ts: str) -> None:
         self.visits = [v for v in self.visits if v["ts"] >= ts]
