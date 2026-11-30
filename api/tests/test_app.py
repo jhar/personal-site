@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from site_api import app
+from site_api import app, bots
 from site_api.app import Deps, Request, handle_request, reset_movies_cache, reset_rate_limits
 from site_api.store import MemoryStore
 
@@ -40,7 +40,12 @@ def test_logs_visit_with_cloudflare_geo():
         d,
         {"path": "/about", "referrer": "https://google.com/"},
         {"cf-connecting-ip": "2001:db8::1", "user-agent": "test-agent"},
-        {"country": "US", "region": "California", "city": "San Francisco"},
+        {
+            "country": "US",
+            "region": "California",
+            "city": "San Francisco",
+            "asOrganization": "Comcast Cable Communications, LLC",
+        },
     )
     assert res.status == 204
     assert res.body == ""
@@ -54,6 +59,8 @@ def test_logs_visit_with_cloudflare_geo():
             "referrer": "https://google.com/",
             "userAgent": "test-agent",
             "ts": "2025-10-09T08:53:20.000Z",
+            "network": "Comcast Cable Communications, LLC",
+            "bot": "",
         }
     ]
 
@@ -155,6 +162,30 @@ def test_admin_visits_pages():
     assert (junk["page"], junk["per"], len(junk["items"])) == (1, 500, 25)
     zero = json.loads(get("/api/admin/visits", d, {"page": "-3", "per": "0"}, auth).body)
     assert (zero["page"], zero["per"]) == (1, 1)
+
+
+def test_visits_are_tagged_and_bots_can_be_hidden():
+    d = deps()
+    chrome = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+    google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    rows = [(chrome, "Comcast"), (google, ""), (chrome, "DigitalOcean, LLC"), ("", "")]
+    for i, (ua, network) in enumerate(rows):
+        d.now = lambda i=i: NOW + i
+        get("/api/visit", d, {"path": "/"}, {"user-agent": ua}, {"asOrganization": network})
+    auth = {"x-admin-token": "secret"}
+    every = json.loads(get("/api/admin/visits", d, {}, auth).body)
+    # No stored patterns yet, so the built-in ones apply.
+    assert [v["bot"] for v in every["items"]] == ["no UA", "DigitalOcean", "bot", ""]
+    people = json.loads(get("/api/admin/visits", d, {"bots": "hide"}, auth).body)
+    assert [v["userAgent"] for v in people["items"]] == [chrome]
+    assert people["total"] == 1
+
+
+def test_visit_logging_uses_stored_bot_patterns():
+    store = MemoryStore()
+    store.cache[bots.PATTERNS_KEY] = (bots.dump_patterns([("ua", "sneaky", "Sneaky")]), NOW)
+    get("/api/visit", deps(store=store), {"path": "/"}, {"user-agent": "Sneaky/1.0"})
+    assert store.visits[0]["bot"] == "Sneaky"
 
 
 def score(i, method="keyboard", points=10):

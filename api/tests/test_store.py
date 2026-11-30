@@ -15,6 +15,7 @@ def visit(ts, path="/"):
         "referrer": "",
         "userAgent": "agent",
         "ts": ts,
+        "network": "Comcast Cable Communications, LLC",
     }
 
 
@@ -30,7 +31,7 @@ def test_visits_round_trip_newest_first():
     everything, newest = asyncio.run(run())
     # Same id overwrites, so re-imports don't duplicate.
     assert [v["path"] for v in everything] == ["/new-again", "/old"]
-    assert everything[1] == visit("2026-01-01T00:00:00.000Z", "/old")
+    assert everything[1] == {**visit("2026-01-01T00:00:00.000Z", "/old"), "bot": ""}
     assert [v["path"] for v in newest] == ["/new-again"]
 
 

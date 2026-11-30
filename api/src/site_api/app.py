@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from . import snek
+from . import bots, snek
 from .letterboxd import Movie
 from .store import Store, Visit
 
@@ -27,6 +27,8 @@ ADMIN_PAGE_SIZE = 100
 MAX_ADMIN_PAGE_SIZE = 500
 # How often visit logging may also prune expired visits, per isolate.
 PRUNE_EVERY_SECONDS = 60 * 60
+# How long an isolate reuses the bot patterns it read from D1.
+BOT_PATTERNS_TTL_SECONDS = 10 * 60
 # /api/visit rate limits. Someone reading the site logs one visit per page, so
 # these only stop scripts from filling the log (and D1's free write quota).
 VISITS_PER_IP_PER_HOUR = 120
@@ -48,7 +50,7 @@ class Request:
     query: dict[str, str] = field(default_factory=dict)
     # Lower-cased header names.
     headers: dict[str, str] = field(default_factory=dict)
-    # Cloudflare's request.cf geolocation: country, region, city.
+    # Cloudflare's request.cf: country, region, city, asOrganization.
     geo: dict[str, str] = field(default_factory=dict)
     # Request body, read only for POST.
     body: str = ""
@@ -103,10 +105,15 @@ async def _log_visit(req: Request, deps: Deps) -> Response:
         "referrer": _referrer(req.query.get("referrer")),
         "userAgent": _clip(h.get("user-agent")),
         "ts": _iso(deps.now()),
+        # The network the visit came from, e.g. "Comcast Cable" or "DigitalOcean".
+        "network": _clip(geo.get("asOrganization")),
     }
     try:
         if await _visit_limited(visit["ip"], deps):
             return Response(429, NO_STORE)
+        visit["bot"] = bots.classify(
+            visit["userAgent"], visit["network"], await _bot_patterns(deps)
+        )
         await deps.store.add_visit(visit, str(uuid.uuid4()))
         if deps.now() - _last_prune.get("at", 0.0) >= PRUNE_EVERY_SECONDS:
             await _prune_visits(deps)
@@ -132,6 +139,23 @@ async def _visit_limited(ip: str, deps: Deps) -> bool:
         _blocked[ip] = now + BLOCK_SECONDS
         return True
     return await deps.store.count_visits_since(hour_ago) >= VISITS_PER_HOUR
+
+
+# Per-isolate copy of the bot patterns stored by scripts/bot_patterns.py.
+_patterns_cache: dict[str, Any] = {}
+
+
+async def _bot_patterns(deps: Deps) -> list[bots.Pattern]:
+    if deps.now() - _patterns_cache.get("at", float("-inf")) < BOT_PATTERNS_TTL_SECONDS:
+        return _patterns_cache["value"]
+    try:
+        stored = await deps.store.get_cached(bots.PATTERNS_KEY)
+        patterns = bots.load_patterns(stored[0]) if stored else bots.builtin_patterns()
+    except Exception:
+        log.exception("failed to load bot patterns")
+        patterns = bots.builtin_patterns()
+    _patterns_cache.update(value=patterns, at=deps.now())
+    return patterns
 
 
 async def _prune_visits(deps: Deps) -> None:
@@ -210,8 +234,11 @@ async def _admin_visits(req: Request, deps: Deps) -> Response:
         return _json(401, {"error": "unauthorized"}, NO_STORE)
     await _prune_visits(deps)
     page, per = _paging(req)
-    items = await deps.store.recent_visits(per, (page - 1) * per)
-    total = await deps.store.count_visits()
+    # ?bots=hide leaves out visits that look automated; either way each visit
+    # carries a "bot" label ("" for people).
+    humans_only = req.query.get("bots") == "hide"
+    items = await deps.store.recent_visits(per, (page - 1) * per, humans_only)
+    total = await deps.store.count_visits(humans_only)
     return _json(200, {"items": items, "total": total, "page": page, "per": per}, NO_STORE)
 
 
@@ -292,6 +319,7 @@ def _json(status: int, body: Any, headers: dict[str, str]) -> Response:
 def reset_movies_cache() -> None:
     """Test hook."""
     _movies_cache.clear()
+    _patterns_cache.clear()
 
 
 def reset_rate_limits() -> None:

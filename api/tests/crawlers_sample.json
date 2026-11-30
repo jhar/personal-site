@@ -1,0 +1,15 @@
+[
+  {"pattern": "Googlebot\\/", "instances": ["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"]},
+  {"pattern": "Googlebot-Image", "instances": ["Googlebot-Image/1.0"]},
+  {"pattern": "AdsBot-Google([^-]|$)", "instances": ["AdsBot-Google (+http://www.google.com/adsbot.html)"]},
+  {"pattern": "Ahrefs(Bot|SiteAudit)", "instances": ["Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)", "Mozilla/5.0 (compatible; AhrefsSiteAudit/6.1; +http://ahrefs.com/robot/site-audit)"]},
+  {"pattern": "[wW]get", "instances": ["Wget/1.21.4"]},
+  {"pattern": "python-requests", "instances": ["python-requests/2.32.3"]},
+  {"pattern": "Mediapartners \\(Googlebot\\)", "instances": []},
+  {"pattern": "facebookexternalhit", "instances": ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"]},
+  {"pattern": "Slackbot-LinkExpanding", "instances": ["Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"]},
+  {"pattern": "CensysInspect", "instances": ["Mozilla/5.0 (compatible; CensysInspect/1.1; +https://about.censys.io/)"]},
+  {"pattern": "ds9", "instances": []},
+  {"pattern": "Safari\\/", "instances": []},
+  {"pattern": "^Mozilla\\/5\\.0$", "instances": []}
+]
