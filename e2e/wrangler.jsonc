@@ -1,0 +1,13 @@
+// Serves out/ for the browser tests, with the same asset settings as
+// ../wrangler.jsonc and nothing behind /api/*.
+{
+  "name": "personal-site-e2e",
+  "main": "no-api.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "../out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  }
+}

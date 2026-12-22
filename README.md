@@ -66,8 +66,9 @@ the Worker together, on one port):
 npm run preview   # http://localhost:3000
 ```
 
-`npm run check` runs ESLint, ruff, the TypeScript check, pytest, the build, and a
-dry-run bundle of the Worker.
+`npm run check` runs ESLint, ruff, the TypeScript check, pytest, the Snek-VG engine's
+tests, the build, and a dry-run bundle of the Worker. `npm run test:e2e` runs the
+browser tests in `e2e/` against the last build.
 
 ## Environments
 
@@ -88,8 +89,8 @@ and query string kept), from a Single Redirect rule and a placeholder DNS
 record in `infra/envs/prod/www.tf`. If a `www` record already exists in the
 dashboard, delete it before applying, or the apply fails on the duplicate name.
 
-Terraform owns the D1 databases, the www redirect, the admin tokens, the state bucket and the
-deploy token. GitHub Actions deploys the Worker code and static files with
+Terraform owns the D1 databases, the www redirect, the admin tokens, the R2 buckets and the
+deploy tokens. GitHub Actions deploys the Worker code and static files with
 wrangler (from `wrangler.jsonc`) and applies D1 migrations, so code changes
 never need a Terraform run.
 
@@ -114,14 +115,15 @@ attach a Worker to a hostname that already has one.
    export TF_VAR_account_id=...      # Workers & Pages → Account details
    ```
 
-2. **Bootstrap** (once per account): creates the R2 bucket for Terraform state
-   and the token GitHub Actions deploys with (Workers and D1 on the account, plus
-   custom domains on the `justinharrison.dev` zone only).
+2. **Bootstrap** (once per account): creates the R2 bucket for Terraform state,
+   a private bucket for database backups, and the tokens GitHub Actions uses: one
+   to deploy each environment (Workers and D1 on the account, plus custom domains
+   on the `justinharrison.dev` zone only), one for the scheduled jobs (D1 only)
+   and one that only reaches the backup bucket.
 
    ```sh
    cd infra/bootstrap
    terraform init && terraform apply
-   terraform output -raw github_deploy_token
    ```
 
    This folder uses local state. Keep its `terraform.tfstate` somewhere safe.
@@ -158,9 +160,13 @@ attach a Worker to a hostname that already has one.
 
    | Where                                | Name                    | Value                                    |
    | ------------------------------------ | ----------------------- | ---------------------------------------- |
-   | Repository secret                    | `CLOUDFLARE_API_TOKEN`  | bootstrap `github_deploy_token`          |
+   | Repository secret                    | `CLOUDFLARE_DATA_TOKEN` | bootstrap `data_token`                   |
+   | Repository secret                    | `BACKUP_ACCESS_KEY_ID`  | bootstrap `backup_access_key_id`         |
+   | Repository secret                    | `BACKUP_SECRET_ACCESS_KEY` | bootstrap `backup_secret_access_key`  |
    | Repository variable                  | `CLOUDFLARE_ACCOUNT_ID` | your account id                          |
+   | `staging` environment secret         | `CLOUDFLARE_API_TOKEN`  | bootstrap `staging_deploy_token`         |
    | `staging` environment secret         | `ADMIN_TOKEN`           | staging `admin_token`                    |
+   | `production` environment secret      | `CLOUDFLARE_API_TOKEN`  | bootstrap `production_deploy_token`      |
    | `production` environment secret      | `ADMIN_TOKEN`           | prod `admin_token`                       |
 
    On `production`, add yourself as a required reviewer and limit deployments to
@@ -170,6 +176,25 @@ attach a Worker to a hostname that already has one.
    to staging. After a merge to `master`, staging deploys on its own and prod
    waits for your approval.
 
+## Backups
+
+Every Monday `.github/workflows/backup.yml` exports the production database,
+checks that the export loads, and saves it to the private R2 bucket
+`personal-site-backups` as `production/YYYY-MM-DD.sql.gz`. Nothing deletes old
+ones. For anything in the last 7 days, D1's own history is quicker:
+`npx wrangler d1 time-travel restore DB --env production --timestamp=...`.
+
+To restore a backup, load it into a new, empty database first and look at it:
+
+```sh
+npx wrangler r2 object get personal-site-backups/production/2027-01-04.sql.gz --remote --file backup.sql.gz
+gunzip backup.sql.gz
+npx wrangler d1 create personal-site-restored
+npx wrangler d1 execute personal-site-restored --remote --file backup.sql
+```
+
+Then point `env.production` in `wrangler.jsonc` at its `database_id` and deploy.
+
 ## Cost
 
 $0 at current traffic, on the Workers free plan:
@@ -178,7 +203,7 @@ $0 at current traffic, on the Workers free plan:
 - Worker requests (`/api/*` only): 100,000 a day free.
 - D1: 5 GB storage, 5 million rows read and 100,000 rows written a day free.
   Each visit is one row written.
-- R2 (Terraform state only): 10 GB free.
+- R2 (Terraform state and weekly backups): 10 GB free.
 
 If traffic ever outgrows that, the Workers paid plan is $5/month and covers all
 of it with lots of room.
