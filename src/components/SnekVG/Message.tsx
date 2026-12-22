@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 interface MessageProps {
   text: string;
   subtext?: string;
@@ -11,6 +13,10 @@ function Message({ text, subtext, note }: MessageProps) {
         <span className="font-bold text-2xl text-offwhite">{text}</span>
         {subtext && <span className="text-sm text-offwhite opacity-75">{subtext}</span>}
         {note && <span className="max-w-sm pt-2 text-sm text-offwhite opacity-75">{note}</span>}
+        {/* data-scoreboard keeps the game from taking the tap. */}
+        <Link data-scoreboard href="/scratch/snake/scores" className="p-2 text-sm text-offwhite underline underline-offset-4">
+          High scores
+        </Link>
       </div>
     </div>
   )

@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import Page from "@/components/Page";
+import TextLink from "@/components/TextLink";
 import { pageMetadata } from "@/lib/metadata";
 import Link from "next/link";
 import { entries, formatDate } from "./haikus";
 
-export const metadata = pageMetadata({ title: "Haiku", description: "Haiku by Justin Harrison.", path: "/scratch/haiku" });
+const info = pageMetadata({ title: "Haiku", description: "Haiku by Justin Harrison.", path: "/scratch/haiku" });
+
+export const metadata: Metadata = {
+  ...info,
+  alternates: { ...info.alternates, types: { "application/rss+xml": "/scratch/haiku/feed.xml" } },
+};
 
 // None of them have titles, so each is listed by its date and first line.
 export default function HaikuList() {
@@ -31,6 +38,9 @@ export default function HaikuList() {
             </li>
           ))}
         </ul>
+        <p className="mt-6 text-xs uppercase tracking-[0.25em]">
+          <TextLink native href="/scratch/haiku/feed.xml">RSS</TextLink>
+        </p>
       </div>
     </Page>
   );

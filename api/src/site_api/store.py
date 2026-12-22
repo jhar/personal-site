@@ -79,6 +79,14 @@ class Store(Protocol):
         """IP -> visits logged at or after ts."""
         ...
 
+    async def visit_trends(self, since: str, tz_minutes: int) -> dict[str, list[dict[str, Any]]]:
+        """Counts of visits logged at or after since.
+
+        "days" has day (YYYY-MM-DD, tz_minutes from UTC), people and bots; "ips"
+        one row with n; "pages", "referrers" and "countries" have name and n, most
+        first. All but "days" leave out bots."""
+        ...
+
     async def get_cached(self, key: str) -> tuple[str, float] | None:
         """(value, fetched_at) or None."""
         ...
@@ -131,6 +139,29 @@ class D1Store:
         sql = "SELECT ip, COUNT(*) AS n FROM visits WHERE ts >= ? GROUP BY ip"
         res = _py(await self.db.prepare(sql).bind(ts).all())
         return {str(row["ip"]): int(row["n"]) for row in res["results"]}
+
+    async def visit_trends(self, since: str, tz_minutes: int) -> dict[str, list[dict[str, Any]]]:
+        people = "FROM visits WHERE ts >= ? AND bot = ''"
+        top = "GROUP BY name ORDER BY n DESC, name LIMIT"
+        queries = {
+            "days": (
+                "SELECT date(ts, ?) AS day, SUM(bot = '') AS people, SUM(bot <> '') AS bots "
+                "FROM visits WHERE ts >= ? GROUP BY day",
+                (f"{tz_minutes:+d} minutes", since),
+            ),
+            "ips": (f"SELECT COUNT(DISTINCT ip) AS n {people}", (since,)),
+            "pages": (f"SELECT path AS name, COUNT(*) AS n {people} {top} 10", (since,)),
+            # More than are shown, because the API adds them up by site.
+            "referrers": (
+                f"SELECT referrer AS name, COUNT(*) AS n {people} AND referrer <> '' {top} 500",
+                (since,),
+            ),
+            "countries": (f"SELECT country AS name, COUNT(*) AS n {people} {top} 10", (since,)),
+        }
+        return {
+            key: _py(await self.db.prepare(sql).bind(*args).all())["results"]
+            for key, (sql, args) in queries.items()
+        }
 
     async def get_cached(self, key: str) -> tuple[str, float] | None:
         row = _py(

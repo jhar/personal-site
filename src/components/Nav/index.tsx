@@ -19,7 +19,7 @@ export default function Nav() {
 
   useEffect(() => {
     function handleResize() {
-      if (globalThis.innerWidth > 640) {
+      if (matchMedia("(min-width: 56rem)").matches) {
         setShowPanel(false);
       }
     }
@@ -46,7 +46,7 @@ export default function Nav() {
           JUSTIN HARRISON
         </span>
         <Hamburger ref={button} open={showPanel} controls="mobile-menu" toggle={toggle} />
-        <nav aria-label="Main" className="flex-row h-full hidden items-center sm:flex">
+        <nav aria-label="Main" className="flex-row h-full hidden items-center nav:flex">
           {links.map((l) => (
             <NavAnchor
               key={l.text}
