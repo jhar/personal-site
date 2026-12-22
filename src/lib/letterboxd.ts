@@ -1,4 +1,4 @@
-// Shape of /api/letterboxd responses (produced by api/site_api/letterboxd.py).
+// Shape of /api/letterboxd responses (produced by api/src/site_api/letterboxd.py).
 export interface Movie {
   title: string;
   year: string;

@@ -41,7 +41,7 @@ resource "cloudflare_d1_database" "site" {
   }
 }
 
-# For /admin/visits?token=...
+# For /admin/visits#token=...
 resource "random_password" "admin_token" {
   length  = 32
   special = false

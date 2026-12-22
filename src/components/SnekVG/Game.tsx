@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import Board from "./Board";
-import { useBoardSize, useGameLoop, useKeyboardControls, useTouchControls } from "./controls";
+import { useBoardSize, useGameLoop, useKeyboardControls, usePauseWhenHidden, useTouchControls } from "./controls";
 import Message from "./Message";
 import Scoreboard, { InputMethod } from "./Scoreboard";
 import {
@@ -35,7 +35,7 @@ export default function SnekVG() {
   // Client-only component (see index.tsx), so the browser APIs are available here.
   const [isMobile] = useState(() => globalThis.matchMedia("(pointer: coarse)").matches);
   const [reducedMotion] = useState(() => globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [snakeHiss] = useState(() => new Audio('/snake_hiss.mp3'));
+  const hissRef = useRef<HTMLAudioElement | null>(null);
   const [game, dispatch] = useReducer(reduce, undefined, () => {
     // Scale the starting speed to screen width: smaller screen = slower steps.
     const screenWidth = globalThis.innerWidth || 800;
@@ -72,11 +72,16 @@ export default function SnekVG() {
   useTouchControls(wrapperRef, dispatch, () => {
     if (!keyboardUsedRef.current) inputRef.current = "touch";
   });
+  usePauseWhenHidden(dispatch);
   useGameLoop(isRunning, interval, dispatch);
 
+  // The hiss is only downloaded once someone plays.
   useEffect(() => {
-    if (game.over) snakeHiss?.play().catch(() => {});
-  }, [game.over, snakeHiss]);
+    if (game.started) hissRef.current ??= new Audio("/snake_hiss.mp3");
+  }, [game.started]);
+  useEffect(() => {
+    if (game.over) hissRef.current?.play().catch(() => {});
+  }, [game.over]);
 
   // Cell -> pixel centre, with the grid centred in the board.
   const left = (board.width - game.cols * size) / 2 + half;
@@ -101,6 +106,8 @@ export default function SnekVG() {
         ref={containerRef}
         style={{ width: "100%", height: "90%", backgroundColor: game.colors.bg }}
         tabIndex={0}
+        role="application"
+        aria-label="Snek-VG board"
       >
         <Board game={game} px={px} reducedMotion={reducedMotion} />
       </svg>

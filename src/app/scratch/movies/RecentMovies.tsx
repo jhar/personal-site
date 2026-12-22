@@ -14,9 +14,9 @@ export default function RecentMovies() {
       .catch(() => setMovies([]));
   }, []);
 
-  if (movies === null) return <p className="text-sm opacity-50">Loading…</p>;
+  if (movies === null) return <p className="text-sm opacity-85">Loading…</p>;
   if (movies.length === 0) {
-    return <p className="text-sm opacity-50">Couldn&apos;t load movies right now.</p>;
+    return <p className="text-sm opacity-85">Couldn&apos;t load movies right now.</p>;
   }
 
   return (
@@ -41,11 +41,11 @@ export default function RecentMovies() {
               {movie.title}
             </p>
             {movie.rating && (
-              <p className="text-xs text-yellow-400">
+              <p className="text-xs text-star">
                 {ratingToStars(movie.rating)}
               </p>
             )}
-            <p className="text-xs opacity-50">{formatDate(movie.watchedDate)}</p>
+            <p className="text-xs opacity-85">{formatDate(movie.watchedDate)}</p>
           </a>
         ))}
       </div>

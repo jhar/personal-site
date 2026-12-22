@@ -105,6 +105,7 @@ export type Action =
   | { type: "turn"; direction: Direction }
   | { type: "start" }
   | { type: "togglePause" }
+  | { type: "pause" }
   | { type: "reset" };
 
 // Speed: every GRUBS_PER_LEVEL grubs the step interval shrinks by 6%, until it
@@ -490,6 +491,8 @@ export function reduce(game: Game, action: Action): Game {
       return game.started ? game : { ...game, started: true };
     case "togglePause":
       return game.over ? game : { ...game, started: true, paused: !game.paused };
+    case "pause":
+      return running(game) ? { ...game, paused: true } : game;
     case "reset":
       return { ...newGame(game.baseInterval, game.round + 1, game.cols, game.rows), started: game.started };
   }

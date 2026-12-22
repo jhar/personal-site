@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { linkStyle } from "@/components/TextLink";
 
 const style = "text-xs uppercase tracking-[0.25em]";
-const link = `${style} hover:animate-pulse hover:text-link-hover text-link`;
+const link = `${style} ${linkStyle}`;
 
 function Step({ slug, children }: { slug?: string; children: string }) {
   // An end of the list keeps its place, faded, so "all" stays centred.

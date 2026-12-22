@@ -1,12 +1,9 @@
-import type { Metadata } from "next";
+import Page from "@/components/Page";
+import TextLink from "@/components/TextLink";
+import { pageMetadata } from "@/lib/metadata";
 import { additional, certifications, contact, education, experience, location, skills } from "./resume";
 
-export const metadata: Metadata = {
-  title: "Resume",
-  alternates: { canonical: "/resume" },
-};
-
-const link = "hover:animate-pulse hover:text-link-hover text-link";
+export const metadata = pageMetadata({ title: "Resume", path: "/resume" });
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -30,21 +27,22 @@ function Row({ left, right }: { left: React.ReactNode; right: string }) {
 // PDFs here (see NavAnchor).
 export default function Resume() {
   return (
-    <div className="max-w-5xl pb-20 mx-auto w-[86%]">
+    <Page>
+      <h1 className="sr-only">Resume</h1>
       <p className="mb-8">
         {location}
         {contact.map((c) => (
           <span key={c.href}>
             {" | "}
-            <a className={link} href={c.href}>
+            <TextLink href={c.href}>
               {c.text}
-            </a>
+            </TextLink>
           </span>
         ))}
         {" | "}
-        <a className={link} href="/resume.pdf" download>
+        <TextLink native href="/resume.pdf" download>
           PDF
-        </a>
+        </TextLink>
       </p>
 
       <Section title="Skills">
@@ -81,6 +79,6 @@ export default function Resume() {
       <Section title="Education">
         <Row left={education.school} right={education.degree} />
       </Section>
-    </div>
+    </Page>
   );
 }

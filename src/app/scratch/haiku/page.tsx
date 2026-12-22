@@ -1,17 +1,14 @@
-import type { Metadata } from "next";
+import Page from "@/components/Page";
+import { pageMetadata } from "@/lib/metadata";
 import Link from "next/link";
 import { entries, formatDate } from "./haikus";
 
-export const metadata: Metadata = {
-  title: "Haiku",
-  description: "Haiku by Justin Harrison.",
-  alternates: { canonical: "/scratch/haiku" },
-};
+export const metadata = pageMetadata({ title: "Haiku", description: "Haiku by Justin Harrison.", path: "/scratch/haiku" });
 
 // None of them have titles, so each is listed by its date and first line.
 export default function HaikuList() {
   return (
-    <div className="max-w-5xl pb-20 mx-auto w-[86%]">
+    <Page>
       <div className="max-w-xl">
         <h1 className="mb-6 text-xs uppercase tracking-[0.25em]">Haiku</h1>
         <ul className="border-t border-rule">
@@ -35,6 +32,6 @@ export default function HaikuList() {
           ))}
         </ul>
       </div>
-    </div>
+    </Page>
   );
 }

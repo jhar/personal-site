@@ -22,6 +22,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
+from .net import client_key
 from .store import Score, Store
 
 BOARD_SIZE = 10
@@ -78,7 +79,8 @@ def check_token(admin_token: str, token: Any, now: float) -> tuple[str, float]:
 
 
 def ip_hash(admin_token: str, ip: str) -> str:
-    return hmac.new(_key(admin_token), f"ip:{ip}".encode(), hashlib.sha256).hexdigest()[:32]
+    who = f"ip:{client_key(ip)}"
+    return hmac.new(_key(admin_token), who.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def parse_submission(body: str) -> dict[str, Any]:

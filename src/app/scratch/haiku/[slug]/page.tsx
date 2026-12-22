@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import HaikuArt from "@/components/HaikuArt";
+import { pageMetadata } from "@/lib/metadata";
 import { entries, formatDate } from "../haikus";
 import Pager from "./Pager";
 
@@ -18,11 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const haiku = entries.find((h) => h.slug === slug);
   if (!haiku) return {};
-  return {
+  return pageMetadata({
     title: haiku.lines[0],
     description: `${haiku.lines.join(" / ")} (${formatDate(haiku.date)})`,
-    alternates: { canonical: `/scratch/haiku/${slug}` },
-  };
+    path: `/scratch/haiku/${slug}`,
+  });
 }
 
 export default async function HaikuPage({ params }: Props) {
@@ -34,6 +35,7 @@ export default async function HaikuPage({ params }: Props) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100dvh-8rem)] pb-28 mx-auto w-[86%]">
       <HaikuArt name={haiku.art} />
+      <h1 className="sr-only">{haiku.lines[0]}</h1>
       <article className="relative">
         {/* A line never wraps, so the type shrinks with a narrow screen instead. */}
         <p className="font-nav leading-[1.9] text-[clamp(1rem,5.2vw,1.5rem)] text-ink-strong whitespace-nowrap sm:text-3xl sm:leading-[1.9] md:text-4xl md:leading-[1.9]">

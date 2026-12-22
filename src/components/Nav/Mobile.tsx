@@ -2,12 +2,13 @@ import { links } from "./links";
 import NavAnchor from "./NavAnchor";
 
 interface MobileProps {
+  id: string;
   animated: boolean;
   showPanel: boolean;
   toggle: () => void;
 }
 
-export default function Mobile({ animated, showPanel, toggle }: MobileProps) {
+export default function Mobile({ id, animated, showPanel, toggle }: MobileProps) {
   const link = !animated
     ? "hidden"
     : showPanel
@@ -21,9 +22,12 @@ export default function Mobile({ animated, showPanel, toggle }: MobileProps) {
 
   return (
     <div
+      id={id}
+      // Closed, it can still be fading out: keep it out of the tab order.
+      inert={!showPanel}
       className={`bg-page ${panel} absolute left-0 top-28 right-0 bottom-11 text-3xl z-10`}
     >
-      <nav className="mt-[7%] px-[7%]">
+      <nav aria-label="Main" className="mt-[7%] px-[7%]">
         {links.map((l) => (
           <NavAnchor
             key={l.text}

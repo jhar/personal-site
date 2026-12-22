@@ -17,6 +17,7 @@
   --t-link: #a3402e;
   --t-link-hover: #2b2b27;
   --t-rule: rgba(85, 85, 79, 0.25);
+  --t-star: #8a5a00;
   --t-font-body: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
   --t-font-nav: var(--font-bodoni), "Didot", "Bodoni 72", serif;
   --t-font-footer: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
@@ -41,6 +42,7 @@
     --t-link: #e2876d;
     --t-link-hover: #f8f9e3;
     --t-rule: rgba(248, 249, 227, 0.2);
+  --t-star: #facc15;
     --viz-cell: #c9cab5;
     --viz-hover: rgba(248, 249, 227, 0.3);
   }
@@ -64,6 +66,7 @@
   --t-link: #0ea5e9;
   --t-link-hover: #4874d4;
   --t-rule: #475569;
+  --t-star: #854d0e;
   --t-font-body: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --t-font-nav: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --t-font-footer: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
@@ -86,6 +89,7 @@
     --t-menu-ink: rgb(225, 225, 225);
     --t-link: #0ea5e9;
     --t-link-hover: #0ea5e9;
+    --t-star: #facc15;
     --viz-cell: #64748b;
     --viz-hover: rgba(225, 225, 225, 0.25);
   }
@@ -100,6 +104,7 @@
   --color-link: var(--t-link);
   --color-link-hover: var(--t-link-hover);
   --color-rule: var(--t-rule);
+  --color-star: var(--t-star);
   --font-body: var(--t-font-body);
   --font-nav: var(--t-font-nav);
   --font-footer: var(--t-font-footer);
@@ -107,21 +112,11 @@
 
 /* Classic palette, ported from the Fresh site's twind.config.ts. */
 @theme {
-  --color-blue: #4874d4;
-  --color-lightblue: #0ea5e9;
-  --color-lightgrey: #676767;
-  --color-medgrey: rgb(119, 119, 119);
-  --color-offblack: rgb(25, 25, 25);
   --color-offwhite: rgb(225, 225, 225);
   --color-slate: #1e293b;
-  --color-white: rgb(255, 255, 255);
 
-  /* Tailwind v3 values Twind used, so these match the old site exactly. */
+  /* The Tailwind v3 value Twind used, so it matches the old site exactly. */
   --color-gray-800: #1f2937;
-  --color-yellow-400: #facc15;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
 
   --animate-fadeIn: fadeIn 0.618s forwards;
   --animate-fadeOut: fadeOut 0.618s forwards;

@@ -15,6 +15,7 @@ from typing import Any
 
 from . import bots, snek
 from .letterboxd import Movie
+from .net import client_key
 from .store import Store, Visit
 
 log = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ log = logging.getLogger(__name__)
 NO_STORE = {"cache-control": "no-store"}
 MOVIES_KEY = "letterboxd"
 MOVIES_TTL_SECONDS = 15 * 60
+# After Letterboxd fails, how long an isolate waits before asking it again.
+MOVIES_RETRY_SECONDS = 60
 MAX_FIELD = 1024
 ADMIN_PAGE_SIZE = 100
 MAX_ADMIN_PAGE_SIZE = 500
@@ -33,7 +36,7 @@ BOT_PATTERNS_TTL_SECONDS = 10 * 60
 # these only stop scripts from filling the log (and D1's free write quota).
 VISITS_PER_IP_PER_HOUR = 120
 VISITS_PER_HOUR = 1000
-# Once an IP is over its limit, this isolate stops asking D1 about it for a while.
+# Once a client is over its limit, this isolate stops asking D1 about it for a while.
 BLOCK_SECONDS = 5 * 60
 MAX_BLOCKED = 1000
 # On every API response. The API only returns JSON, so it needs nothing loaded.
@@ -124,21 +127,23 @@ async def _log_visit(req: Request, deps: Deps) -> Response:
 
 
 _last_prune: dict[str, float] = {}
-# IP -> when this isolate may check its limit again.
+# Client (see net.client_key) -> when this isolate may check its limit again.
 _blocked: dict[str, float] = {}
 
 
 async def _visit_limited(ip: str, deps: Deps) -> bool:
     now = deps.now()
-    if _blocked.get(ip, 0.0) > now:
+    client = client_key(ip)
+    if _blocked.get(client, 0.0) > now:
         return True
-    hour_ago = _iso(now - 3600)
-    if await deps.store.count_visits_since(hour_ago, ip) >= VISITS_PER_IP_PER_HOUR:
+    counts = await deps.store.count_visits_by_ip_since(_iso(now - 3600))
+    mine = sum(n for other, n in counts.items() if client_key(other) == client)
+    if mine >= VISITS_PER_IP_PER_HOUR:
         if len(_blocked) >= MAX_BLOCKED:
             _blocked.clear()
-        _blocked[ip] = now + BLOCK_SECONDS
+        _blocked[client] = now + BLOCK_SECONDS
         return True
-    return await deps.store.count_visits_since(hour_ago) >= VISITS_PER_HOUR
+    return sum(counts.values()) >= VISITS_PER_HOUR
 
 
 # Per-isolate copy of the bot patterns stored by scripts/bot_patterns.py.
@@ -177,20 +182,27 @@ async def _letterboxd(req: Request, deps: Deps) -> Response:
         shared = await _shared_movies(deps)
         if shared and (cached is None or shared["fetched_at"] > cached["fetched_at"]):
             cached = shared
-    if cached is None or now - cached["fetched_at"] >= MOVIES_TTL_SECONDS:
+    failed_at = _movies_cache.get("failed_at", float("-inf"))
+    retry_ok = now - failed_at >= MOVIES_RETRY_SECONDS
+    if retry_ok and (cached is None or now - cached["fetched_at"] >= MOVIES_TTL_SECONDS):
         try:
             movies = await deps.fetch_movies()
             cached = {"body": json.dumps(movies), "fetched_at": now}
             await _save_movies(deps, cached)
         except Exception:
             log.exception("letterboxd fetch failed")
-            if cached is None:
-                return _json(502, [], NO_STORE)
+            _movies_cache["failed_at"] = now
+    if cached is None:
+        return _json(502, [], NO_STORE)
     _movies_cache["value"] = cached
-    # Browsers may keep it for 15 minutes too.
+    # Browsers may keep it for 15 minutes too, and for a day show their old copy
+    # at once while they fetch a new one.
     return Response(
         200,
-        {"content-type": "application/json", "cache-control": "public, max-age=900"},
+        {
+            "content-type": "application/json",
+            "cache-control": "public, max-age=900, stale-while-revalidate=86400",
+        },
         cached["body"],
     )
 
@@ -213,7 +225,9 @@ async def _save_movies(deps: Deps, cached: dict[str, Any]) -> None:
 
 def _is_admin(req: Request, deps: Deps) -> bool:
     given = req.headers.get("x-admin-token", "")
-    return bool(deps.admin_token) and hmac.compare_digest(deps.admin_token, given)
+    return bool(deps.admin_token) and hmac.compare_digest(
+        deps.admin_token.encode(), given.encode(errors="replace")
+    )
 
 
 def _paging(req: Request) -> tuple[int, int]:

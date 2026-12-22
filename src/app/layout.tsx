@@ -4,35 +4,18 @@ import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
 import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
 import VisitTracker from "@/components/VisitTracker";
+import { DESCRIPTION, SITE_URL } from "@/lib/metadata";
 import "./globals.css";
 
 // Dekalog theme fonts; the classic theme keeps the original system stacks.
 const bodoni = Bodoni_Moda({ subsets: ["latin"], variable: "--font-bodoni" });
 const jost = Jost({ subsets: ["latin"], variable: "--font-jost" });
 
-const DESCRIPTION =
-  "Justin Harrison is a software engineer in Burbank, CA, working across cloud infrastructure, " +
-  "full stack web and mobile, testing, data engineering and creative coding.";
-
-// Link previews (Open Graph and Twitter/X cards). The image is opengraph-image.tsx;
-// metadataBase makes its URL absolute.
+// Pages set their own title, description and link preview with pageMetadata.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://justinharrison.dev"),
+  metadataBase: new URL(SITE_URL),
   title: { default: "Justin Harrison", template: "%s · Justin Harrison" },
   description: DESCRIPTION,
-  openGraph: {
-    type: "website",
-    siteName: "Justin Harrison",
-    title: "Justin Harrison",
-    description: DESCRIPTION,
-    url: "/",
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Justin Harrison",
-    description: DESCRIPTION,
-  },
 };
 
 export const viewport: Viewport = {
@@ -53,8 +36,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="h-full w-full">
         <VisitTracker />
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-20 focus:bg-page focus:px-3 focus:py-2 focus:text-link"
+        >
+          Skip to content
+        </a>
         <Nav />
-        {children}
+        <main id="content" tabIndex={-1} className="outline-none">{children}</main>
         <Footer />
       </body>
     </html>

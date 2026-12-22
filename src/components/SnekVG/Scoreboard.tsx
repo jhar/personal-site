@@ -130,6 +130,7 @@ export default function Scoreboard({ score, getInput, getToken, accent, isMobile
                 {saving ? "…" : "Save"}
               </button>
             </div>
+            <span className="text-xs opacity-75">Your city and country are shown next to your initials.</span>
           </form>
         )}
         {error && <span className="text-sm" style={{ color: accent }}>{error}</span>}
