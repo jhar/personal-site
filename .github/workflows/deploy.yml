@@ -18,27 +18,12 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci
-      - run: npm run build
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: out/
-          if-no-files-found: error
+  # Lint, tests, build and terraform validate; nothing deploys unless they pass.
+  checks:
+    uses: ./.github/workflows/ci.yml
 
   staging:
-    needs: build
+    needs: checks
     if: github.event_name == 'push' || inputs.environment == 'staging'
     uses: ./.github/workflows/deploy-env.yml
     with:
@@ -46,9 +31,9 @@ jobs:
     secrets: inherit
 
   production:
-    needs: [build, staging]
+    needs: [checks, staging]
     if: >-
-      always() && needs.build.result == 'success' &&
+      always() && needs.checks.result == 'success' &&
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'push' && needs.staging.result == 'success' ||
        github.event_name == 'workflow_dispatch' && inputs.environment == 'production')

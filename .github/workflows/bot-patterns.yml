@@ -2,8 +2,9 @@ name: Refresh bot patterns
 
 # Once a day, pulls the open crawler list into each environment's D1 so
 # /admin/visits tags new bots, and re-tags old visits (scripts/bot_patterns.py).
-# Doesn't deploy anything, so production needs no approval. Needs the same
-# CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable as Deploy.
+# Doesn't deploy anything, so production needs no approval. Needs the
+# repository secret CLOUDFLARE_DATA_TOKEN (infra/bootstrap output data_token) and
+# the CLOUDFLARE_ACCOUNT_ID variable.
 on:
   schedule:
     - cron: "17 11 * * *" # 3:17 AM Pacific (4:17 AM in summer)
@@ -11,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # to keep the schedule on
 
 jobs:
   refresh:
@@ -21,16 +23,24 @@ jobs:
         environment: [staging, production]
     concurrency: bot-patterns-${{ matrix.environment }}
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - run: scripts/refresh-bot-patterns.sh "${{ matrix.environment }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DATA_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+
+      # GitHub turns off scheduled workflows in public repositories after 60 days
+      # without activity; enabling this one again restarts that clock.
+      - name: Keep the schedule on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/bot-patterns.yml/enable"

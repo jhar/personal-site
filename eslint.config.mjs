@@ -11,5 +11,5 @@ export default defineConfig([
       "@next/next/no-img-element": "off",
     },
   },
-  globalIgnores(["infra/**/.terraform/**", ".wrangler/**", ".next/**", "out/**", "api/**", "next-env.d.ts"]),
+  globalIgnores(["infra/**/.terraform/**", "**/.wrangler/**", ".next/**", "out/**", "api/**", "next-env.d.ts"]),
 ]);

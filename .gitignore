@@ -36,3 +36,7 @@ __pycache__/
 .ruff_cache/
 
 .terraform.lock.hcl.bak
+
+# Playwright
+test-results/
+playwright-report/

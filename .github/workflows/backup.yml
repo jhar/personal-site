@@ -1,0 +1,52 @@
+name: Back up the database
+
+# Once a week, exports the production database (visits, scores) to the private R2
+# bucket personal-site-backups. D1's own history only goes back 7 days on the free
+# plan. Restoring is described in the README. Needs:
+#   repository variable CLOUDFLARE_ACCOUNT_ID
+#   repository secrets  CLOUDFLARE_DATA_TOKEN, BACKUP_ACCESS_KEY_ID and
+#                       BACKUP_SECRET_ACCESS_KEY (infra/bootstrap outputs)
+#
+# This repository is public, so never upload the export as an artifact or print it.
+on:
+  schedule:
+    - cron: "37 11 * * 1" # Mondays, 3:37 AM Pacific (4:37 AM in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # to keep the schedule on
+
+concurrency: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Export, check and upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DATA_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 rejects the CLI's newer default checksums on some uploads.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        run: scripts/backup-database.sh
+
+      # GitHub turns off scheduled workflows in public repositories after 60 days
+      # without activity; enabling this one again restarts that clock.
+      - name: Keep the schedule on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/backup.yml/enable"
