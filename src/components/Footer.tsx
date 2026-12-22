@@ -1,4 +1,5 @@
 import FooterLink from "./FooterLink";
+import ModeToggle from "./ModeToggle";
 import ThemeToggle from "./ThemeToggle";
 import Year from "./Year";
 
@@ -14,6 +15,7 @@ export default function Footer() {
         <FooterLink name="github" href="https://github.com/jhar" />
         <FooterLink name="gitlab" href="https://gitlab.com/justin187" />
         <ThemeToggle className="cursor-pointer hover:animate-pulse hover:text-link-hover [text-transform:inherit] [letter-spacing:inherit]" />
+        <ModeToggle className="cursor-pointer p-2 -m-2 hover:text-link-hover" />
       </div>
     </footer>
   );

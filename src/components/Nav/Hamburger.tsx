@@ -10,7 +10,7 @@ export default function Hamburger({ open, controls, toggle, ref }: HamburgerProp
     <button
       type="button"
       ref={ref}
-      className="block cursor-pointer p-2 -mr-2 sm:hidden w-10"
+      className="block cursor-pointer p-2 -mr-2 nav:hidden w-10"
       aria-label="Menu"
       aria-expanded={open}
       aria-controls={controls}

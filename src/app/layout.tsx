@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Jost } from "next/font/google";
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
-import { THEME_INIT_SCRIPT } from "@/components/ThemeToggle";
 import VisitTracker from "@/components/VisitTracker";
 import { DESCRIPTION, SITE_URL } from "@/lib/metadata";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Dekalog theme fonts; the classic theme keeps the original system stacks.
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // The theme script sets data-theme before React hydrates, so the attribute may differ.
+    // The theme script sets data-theme and data-mode before React hydrates, so they may differ.
     <html
       lang="en"
       className={`${bodoni.variable} ${jost.variable} bg-page text-ink font-body h-full w-full`}

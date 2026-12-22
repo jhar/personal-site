@@ -8,6 +8,6 @@ export const dynamic = "force-static";
 // to resume.pdf, so crawlers wouldn't otherwise find the HTML version.
 export default function sitemap(): MetadataRoute.Sitemap {
   const haiku = entries.map(({ slug }) => `/scratch/haiku/${slug}`);
-  const paths = ["/", "/about", "/resume", "/resume.pdf", "/scratch", "/scratch/snake", "/scratch/movies", "/scratch/haiku"];
+  const paths = ["/", "/about", "/projects", "/resume", "/resume.pdf", "/scratch", "/scratch/snake", "/scratch/snake/scores", "/scratch/movies", "/scratch/haiku"];
   return [...paths, ...haiku].map((path) => ({ url: `${SITE_URL}${path}` }));
 }

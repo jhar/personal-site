@@ -8,10 +8,12 @@ import json
 import logging
 import time
 import uuid
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import bots, snek
 from .letterboxd import Movie
@@ -28,6 +30,7 @@ MOVIES_RETRY_SECONDS = 60
 MAX_FIELD = 1024
 ADMIN_PAGE_SIZE = 100
 MAX_ADMIN_PAGE_SIZE = 500
+MAX_TREND_DAYS = 366
 # How often visit logging may also prune expired visits, per isolate.
 PRUNE_EVERY_SECONDS = 60 * 60
 # How long an isolate reuses the bot patterns it read from D1.
@@ -256,6 +259,53 @@ async def _admin_visits(req: Request, deps: Deps) -> Response:
     return _json(200, {"items": items, "total": total, "page": page, "per": per}, NO_STORE)
 
 
+async def _admin_trends(req: Request, deps: Deps) -> Response:
+    if not _is_admin(req, deps):
+        return _json(401, {"error": "unauthorized"}, NO_STORE)
+    try:
+        days = min(max(int(req.query.get("days", "30")), 1), MAX_TREND_DAYS)
+        # Minutes ahead of UTC, for where each day starts. Real ones span -12h to +14h.
+        tz = min(max(int(req.query.get("tz", "0")), -14 * 60), 14 * 60)
+    except ValueError:
+        return _json(400, {"error": "days and tz must be whole numbers"}, NO_STORE)
+    today = datetime.fromtimestamp(deps.now() + tz * 60, UTC).date()
+    first = today - timedelta(days=days - 1)
+    midnight = datetime(first.year, first.month, first.day, tzinfo=UTC) - timedelta(minutes=tz)
+    found = await deps.store.visit_trends(_iso(midnight.timestamp()), tz)
+
+    by_day = {row["day"]: row for row in found["days"]}
+    dates = [(first + timedelta(days=i)).isoformat() for i in range(days)]
+    sites: Counter[str] = Counter()
+    for row in found["referrers"]:
+        # Moving around this site isn't a referral.
+        host = (_host(row["name"]) or row["name"]).removeprefix("www.")
+        if host != _host(f"//{req.headers.get('host', '')}"):
+            sites[host] += int(row["n"])
+    body = {
+        "days": [
+            {"day": d, "visits": int(by_day[d]["people"]) if d in by_day else 0} for d in dates
+        ],
+        "visits": sum(int(row["people"]) for row in found["days"]),
+        "visitors": int(found["ips"][0]["n"]),
+        "bots": sum(int(row["bots"]) for row in found["days"]),
+        "pages": _counts(found["pages"]),
+        "referrers": [{"name": host, "visits": n} for host, n in sites.most_common(10)],
+        "countries": _counts(found["countries"]),
+    }
+    return _json(200, body, NO_STORE)
+
+
+def _counts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"name": row["name"], "visits": int(row["n"])} for row in rows]
+
+
+def _host(url: str) -> str:
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+
 async def _admin_snek(req: Request, deps: Deps) -> Response:
     if not _is_admin(req, deps):
         return _json(401, {"error": "unauthorized"}, NO_STORE)
@@ -306,6 +356,7 @@ ROUTES: dict[str, dict[str, Handler]] = {
     "/api/visit": {"GET": _log_visit},
     "/api/letterboxd": {"GET": _letterboxd},
     "/api/admin/visits": {"GET": _admin_visits},
+    "/api/admin/trends": {"GET": _admin_trends},
     "/api/admin/snek": {"GET": _admin_snek},
     "/api/snek/scores": {"GET": _snek_scores, "POST": _snek_submit},
     "/api/snek/games": {"POST": _snek_new_game},

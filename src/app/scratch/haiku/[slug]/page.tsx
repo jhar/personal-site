@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: haiku.lines[0],
     description: `${haiku.lines.join(" / ")} (${formatDate(haiku.date)})`,
     path: `/scratch/haiku/${slug}`,
+    image: { url: `/scratch/haiku/${slug}/card.png`, alt: haiku.lines.join(" / ") },
   });
 }
 

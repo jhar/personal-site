@@ -18,6 +18,7 @@ browser ──► Cloudflare Worker ──┬─► static assets      Next.js e
 | `/api/visit`        | Records a page view. Called by the site on every page view. At most 120 per client (an IPv4 address or IPv6 /64) and 1,000 overall per hour (429 beyond that). |
 | `/api/letterboxd`   | Recent movies from Letterboxd RSS, cached 15 minutes in D1.          |
 | `/api/admin/visits` | Visits, newest first, 100 a page, for `/admin/visits#token=...`.     |
+| `/api/admin/trends` | Visits per day, top pages, referrers and countries, for the same page. |
 | `/api/admin/snek`   | Every Snek-VG score, ranked, for the same page.                     |
 | `/api/snek/games`   | POST: a signed one-time token for a new Snek-VG game.               |
 | `/api/snek/scores`  | GET: top 10 Snek-VG scores each for keyboard and touch. POST: save one (see api/src/site_api/snek.py). |
@@ -30,10 +31,11 @@ sync between a static host and an API host.
 
 ## Themes and the home page
 
-The site has two themes, both following the system light/dark setting. The
+The site has two themes, each with light and dark colours that follow the system
+setting unless a visitor picks one with the footer's half-circle button. The
 default, **Dekalog**, is cream and warm grey with Bodoni Moda and Jost (loaded
 by `next/font`). **Classic** is the original white/slate look with the old
-fonts. The footer button switches between them and the choice is kept in
+fonts. The other footer button switches between the themes and the choice is kept in
 `localStorage`. Colours and fonts are CSS variables in `src/app/globals.css`;
 components use the token utilities (`bg-page`, `text-ink`, `text-link`, ...).
 

@@ -3,10 +3,12 @@
 /*
  * Site themes. "dekalog" (the default) is cream and warm grey after the
  * Dekalog cover; "classic" is the original white/slate look, with the exact
- * colours and fonts the components used before. Both follow the system's
- * light/dark setting. <html data-theme="classic"> switches to classic; see
- * src/components/ThemeToggle.tsx.
+ * colours and fonts the components used before. <html data-theme="classic">
+ * switches to classic. Each has light and dark colours: data-mode="dark" is set
+ * from the system's setting, or the visitor's own choice. See src/lib/theme.ts.
  */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+
 :root {
   color-scheme: light;
   --t-page: #f8f9e3;
@@ -31,21 +33,19 @@
   --viz-hover: rgba(85, 85, 79, 0.28);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --t-page: #1b1b18;
-    --t-ink: #d9dac6;
-    --t-ink-strong: #f8f9e3;
-    --t-nav: #cfd0bc;
-    --t-menu-ink: #e6e7d2;
-    --t-link: #e2876d;
-    --t-link-hover: #f8f9e3;
-    --t-rule: rgba(248, 249, 227, 0.2);
-  --t-star: #facc15;
-    --viz-cell: #c9cab5;
-    --viz-hover: rgba(248, 249, 227, 0.3);
-  }
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --t-page: #1b1b18;
+  --t-ink: #d9dac6;
+  --t-ink-strong: #f8f9e3;
+  --t-nav: #cfd0bc;
+  --t-menu-ink: #e6e7d2;
+  --t-link: #e2876d;
+  --t-link-hover: #f8f9e3;
+  --t-rule: rgba(248, 249, 227, 0.2);
+--t-star: #facc15;
+  --viz-cell: #c9cab5;
+  --viz-hover: rgba(248, 249, 227, 0.3);
 }
 
 /* Narrow screens: the tracked footer caps need to fit on one row. */
@@ -79,23 +79,24 @@
   --viz-hover: rgba(51, 65, 85, 0.3);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="classic"] {
-    color-scheme: dark;
-    --t-page: #1e293b;
-    --t-ink: rgb(225, 225, 225);
-    --t-ink-strong: rgb(255, 255, 255);
-    --t-nav: rgb(225, 225, 225);
-    --t-menu-ink: rgb(225, 225, 225);
-    --t-link: #0ea5e9;
-    --t-link-hover: #0ea5e9;
-    --t-star: #facc15;
-    --viz-cell: #64748b;
-    --viz-hover: rgba(225, 225, 225, 0.25);
-  }
+:root[data-theme="classic"][data-mode="dark"] {
+  color-scheme: dark;
+  --t-page: #1e293b;
+  --t-ink: rgb(225, 225, 225);
+  --t-ink-strong: rgb(255, 255, 255);
+  --t-nav: rgb(225, 225, 225);
+  --t-menu-ink: rgb(225, 225, 225);
+  --t-link: #0ea5e9;
+  --t-link-hover: #0ea5e9;
+  --t-star: #facc15;
+  --viz-cell: #64748b;
+  --viz-hover: rgba(225, 225, 225, 0.25);
 }
 
 @theme inline {
+  /* The narrowest screen the header links fit on; below it they are in the
+   * hamburger menu. Nav/index.tsx has the same number. */
+  --breakpoint-nav: 56rem;
   --color-page: var(--t-page);
   --color-ink: var(--t-ink);
   --color-ink-strong: var(--t-ink-strong);

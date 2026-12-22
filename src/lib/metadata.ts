@@ -11,18 +11,19 @@ interface PageInfo {
   title?: string;
   description?: string;
   path: string;
+  // Its own preview image, 1200x630. Pages without one share the site's.
+  image?: { url: string; alt: string };
 }
 
 // One page's title, description, canonical address and link preview. A page's
 // openGraph replaces the layout's whole, image included, so everything is
 // spelled out here.
-export function pageMetadata({ title, description = DESCRIPTION, path }: PageInfo): Metadata {
+export function pageMetadata({ title, description = DESCRIPTION, path, image: own }: PageInfo): Metadata {
   const image = {
-    url: "/opengraph-image",
+    ...(own ?? { url: "/opengraph-image", alt: "Justin Harrison, software engineer" }),
     width: 1200,
     height: 630,
     type: "image/png",
-    alt: "Justin Harrison, software engineer",
   };
   const shown = title ?? "Justin Harrison";
   return {

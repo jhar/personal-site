@@ -39,12 +39,17 @@ const ART = {
 
 export type ArtName = keyof typeof ART;
 
+// The shapes alone, for a 1000x700 viewBox.
+export function Scene({ name }: { name?: ArtName }) {
+  const Art = name ? ART[name] : Dots;
+  return <Art />;
+}
+
 // A full-screen background for a haiku, shown faintly behind the whole page the
 // way frame_1.svg sits behind /scratch: flat fills and colour, suggested by the
 // haiku without illustrating it. Each is a 1000x700 scene scaled to cover the
 // screen, so the sides are cropped on a phone.
 export default function HaikuArt({ name }: { name?: ArtName }) {
-  const Scene = name ? ART[name] : Dots;
   return (
     <svg
       aria-hidden="true"
@@ -52,7 +57,7 @@ export default function HaikuArt({ name }: { name?: ArtName }) {
       preserveAspectRatio="xMidYMid slice"
       viewBox="0 0 1000 700"
     >
-      <Scene />
+      <Scene name={name} />
     </svg>
   );
 }

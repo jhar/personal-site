@@ -4,7 +4,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import Board from "./Board";
 import { useBoardSize, useGameLoop, useKeyboardControls, usePauseWhenHidden, useTouchControls } from "./controls";
 import Message from "./Message";
-import Scoreboard, { InputMethod } from "./Scoreboard";
+import Scoreboard from "./Scoreboard";
+import type { InputMethod } from "./scores";
 import {
   Cell,
   inFrenzy,

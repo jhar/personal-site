@@ -16,6 +16,10 @@ export const links: Link[] = [
     text: "about",
   },
   {
+    href: "/projects",
+    text: "projects",
+  },
+  {
     href: "/resume.pdf",
     text: "resume",
     native: true,

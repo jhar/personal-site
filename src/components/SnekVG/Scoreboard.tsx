@@ -1,21 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-
-export type InputMethod = "keyboard" | "touch";
-
-interface Score {
-  id: string;
-  ts: string;
-  initials: string;
-  score: number;
-  input: InputMethod;
-  city: string;
-  country: string;
-}
-
-// Keyboard and touch players each have their own top 10.
-type Boards = Record<InputMethod, Score[]>;
+import { FormEvent, useState } from "react";
+import ScoreTable from "./ScoreTable";
+import { InputMethod, useScores } from "./scores";
 
 const BOARD_SIZE = 10;
 
@@ -35,30 +22,13 @@ interface ScoreboardProps {
 export const cleanInitials = (value: string) =>
   value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
 
-function place({ city, country }: Score) {
-  return [city, country].filter(Boolean).join(", ") || "—";
-}
-
 export default function Scoreboard({ score, getInput, getToken, accent, isMobile, onRestart }: ScoreboardProps) {
   const [input] = useState(getInput);
-  const [boards, setBoards] = useState<Boards | null>(null);
-
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { boards, setBoards, loadFailed } = useScores();
   const [initials, setInitials] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetch("/api/snek/scores", { cache: "no-store" })
-      .then(res => (res.ok ? res.json() : Promise.reject(res.status)))
-      .then((scores: Boards) => live && setBoards(scores))
-      .catch(() => live && setLoadFailed(true));
-    return () => {
-      live = false;
-    };
-  }, []);
 
   const mine = boards?.[input] ?? null;
   // Only the board for how this game was played.
@@ -146,31 +116,7 @@ export default function Scoreboard({ score, getInput, getToken, accent, isMobile
           <span className="text-sm opacity-75">No {input} scores yet.</span>
         )}
         {board !== null && board.length > 0 && (
-          <table className="font-mono text-sm tabular-nums w-full">
-            <caption className="sr-only">{input === "touch" ? "Touch" : "Keyboard"} high scores</caption>
-            <thead className="opacity-60 text-xs">
-              <tr>
-                <th className="font-normal pr-2 text-right">#</th>
-                <th className="font-normal px-2 text-left">Who</th>
-                <th className="font-normal px-2 text-right">Score</th>
-                <th className="font-normal pl-2 text-left">From</th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.map((s, i) => (
-                <tr
-                  key={s.id}
-                  className={s.id === savedId ? "font-bold" : undefined}
-                  style={s.id === savedId ? { color: accent } : undefined}
-                >
-                  <td className="pr-2 py-0.5 text-right">{i + 1}</td>
-                  <td className="px-2 text-left tracking-widest">{s.initials}</td>
-                  <td className="px-2 text-right">{s.score}</td>
-                  <td className="max-w-[12rem] pl-2 text-left truncate" title={place(s)}>{place(s)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ScoreTable input={input} scores={board} highlight={savedId} accent={accent} />
         )}
 
         <button
