@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deviantChance,
   Direction,
@@ -33,7 +33,12 @@ function game(over: Partial<Game> = {}): Game {
 const steps = (g: Game, count = 1) => reduce(g, { type: "steps", count });
 const turn = (g: Game, direction: Direction) => reduce(g, { type: "turn", direction });
 const at = (x: number, y = 5) => ({ x, y });
-// Every roll and position the engine picks comes from Math.random.
+// Every roll and position the engine picks comes from Math.random. Tests get the
+// same sequence every run, or one fixed value from roll().
+beforeEach(() => {
+  let seed = 1;
+  vi.spyOn(Math, "random").mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+});
 const roll = (value: number) => vi.spyOn(Math, "random").mockReturnValue(value);
 
 afterEach(() => vi.restoreAllMocks());
