@@ -59,12 +59,11 @@ test("pages load without errors, with a heading and their own link preview", asy
   expect(errors).toEqual([]);
 });
 
-test("hashed files are cached for good, pages are not", async ({ page, request }) => {
-  await fakeApi(page);
-  await page.goto("/about");
-  const script = await page.locator('script[src^="/_next/static/"]').first().getAttribute("src");
-  expect((await request.get(script!)).headers()["cache-control"]).toContain("immutable");
-  expect((await request.get("/about")).headers()["cache-control"]).toContain("max-age=0");
+test("a missing file is never cached for long", async ({ request }) => {
+  // A page loaded during a deploy can ask for a file that isn't there yet.
+  const missing = await request.get("/_next/static/chunks/missing.css");
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()["cache-control"] ?? "").not.toMatch(/immutable|max-age=[1-9]/);
 });
 
 test("the admin token moves out of the address and never reaches the visit log", async ({ page, context }) => {
