@@ -4,6 +4,7 @@ Schema is in api/migrations. Visits never expire in production; staging deletes
 them after VISIT_RETENTION_DAYS.
 """
 
+from collections import Counter
 from typing import Any, Protocol
 
 Visit = dict[str, str]
@@ -74,8 +75,8 @@ class Store(Protocol):
         """Deletes visits logged before ts (ISO 8601 UTC)."""
         ...
 
-    async def count_visits_since(self, ts: str, ip: str | None = None) -> int:
-        """Visits logged at or after ts, from ip if given."""
+    async def count_visits_by_ip_since(self, ts: str) -> dict[str, int]:
+        """IP -> visits logged at or after ts."""
         ...
 
     async def get_cached(self, key: str) -> tuple[str, float] | None:
@@ -126,15 +127,10 @@ class D1Store:
     async def delete_visits_before(self, ts: str) -> None:
         await self.db.prepare("DELETE FROM visits WHERE ts < ?").bind(ts).run()
 
-    async def count_visits_since(self, ts: str, ip: str | None = None) -> int:
-        if ip is None:
-            stmt = self.db.prepare("SELECT COUNT(*) AS n FROM visits WHERE ts >= ?").bind(ts)
-        else:
-            stmt = self.db.prepare(
-                "SELECT COUNT(*) AS n FROM visits WHERE ip = ? AND ts >= ?"
-            ).bind(ip, ts)
-        row = _py(await stmt.first())
-        return int(row["n"]) if row else 0
+    async def count_visits_by_ip_since(self, ts: str) -> dict[str, int]:
+        sql = "SELECT ip, COUNT(*) AS n FROM visits WHERE ts >= ? GROUP BY ip"
+        res = _py(await self.db.prepare(sql).bind(ts).all())
+        return {str(row["ip"]): int(row["n"]) for row in res["results"]}
 
     async def get_cached(self, key: str) -> tuple[str, float] | None:
         row = _py(
@@ -241,8 +237,8 @@ class MemoryStore:
     async def delete_visits_before(self, ts: str) -> None:
         self.visits = [v for v in self.visits if v["ts"] >= ts]
 
-    async def count_visits_since(self, ts: str, ip: str | None = None) -> int:
-        return sum(1 for v in self.visits if v["ts"] >= ts and (ip is None or v["ip"] == ip))
+    async def count_visits_by_ip_since(self, ts: str) -> dict[str, int]:
+        return dict(Counter(v["ip"] for v in self.visits if v["ts"] >= ts))
 
     async def get_cached(self, key: str) -> tuple[str, float] | None:
         return self.cache.get(key)

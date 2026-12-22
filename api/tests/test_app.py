@@ -148,6 +148,10 @@ def test_admin_lists_newest_first():
     assert (body["total"], body["page"], body["per"]) == (2, 1, 100)
 
 
+def test_admin_token_with_odd_characters_is_just_wrong():
+    assert get("/api/admin/visits", deps(), headers={"x-admin-token": "é\udcff"}).status == 401
+
+
 def test_admin_visits_pages():
     d = deps()
     d.store.visits = [{"ts": f"2026-01-01T00:00:{i:02d}.000Z"} for i in range(25)]
@@ -242,7 +246,7 @@ def test_letterboxd_is_cached_and_cacheable():
     res = get("/api/letterboxd", d)
     get("/api/letterboxd", d)
     assert res.status == 200
-    assert res.headers["cache-control"] == "public, max-age=900"
+    assert res.headers["cache-control"] == "public, max-age=900, stale-while-revalidate=86400"
     assert json.loads(res.body) == [{"title": "Heat"}]
     assert len(calls) == 1
 
@@ -286,6 +290,24 @@ def test_letterboxd_serves_stale_data_when_feed_fails():
     assert json.loads(res.body) == [{"title": "Heat"}]
 
 
+def test_letterboxd_waits_before_retrying_after_a_failure():
+    calls = []
+    clock = [NOW]
+
+    async def fetch():
+        calls.append(1)
+        raise OSError("feed down")
+
+    d = deps(fetch_movies=fetch, now=lambda: clock[0])
+    assert get("/api/letterboxd", d).status == 502
+    clock[0] += 30
+    assert get("/api/letterboxd", d).status == 502
+    assert len(calls) == 1
+    clock[0] += 31
+    get("/api/letterboxd", d)
+    assert len(calls) == 2
+
+
 def test_letterboxd_failure_without_cache_is_502():
     async def fetch():
         raise OSError("feed down")
@@ -324,6 +346,14 @@ def test_visit_limit_resets_after_an_hour():
     assert visit_from("192.0.2.1", d).status == 204
 
 
+def test_visit_limit_counts_an_ipv6_network_as_one():
+    d = deps()
+    for i in range(app.VISITS_PER_IP_PER_HOUR):
+        assert visit_from(f"2001:db8::{i:x}", d).status == 204
+    assert visit_from("2001:db8::ffff", d).status == 429
+    assert visit_from("2001:db8:0:1::1", d).status == 204
+
+
 def test_blocked_ip_skips_the_database(monkeypatch):
     d = deps()
     for _ in range(app.VISITS_PER_IP_PER_HOUR):
@@ -333,7 +363,7 @@ def test_blocked_ip_skips_the_database(monkeypatch):
     async def boom(*args, **kwargs):
         raise AssertionError("asked D1")
 
-    monkeypatch.setattr(d.store, "count_visits_since", boom)
+    monkeypatch.setattr(d.store, "count_visits_by_ip_since", boom)
     assert visit_from("192.0.2.1", d).status == 429
 
 

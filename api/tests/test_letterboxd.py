@@ -23,6 +23,11 @@ FEED = """<rss><channel>
 </channel></rss>"""
 
 
+def test_rewatches_link_to_the_film():
+    feed = FEED.replace("/film/heat/", "/film/heat/2/")
+    assert parse_feed(feed)[0]["link"] == "https://letterboxd.com/film/heat/"
+
+
 def test_parses_movies_and_skips_items_without_posters():
     movies = parse_feed(FEED)
     assert movies == [
