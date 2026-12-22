@@ -19,9 +19,9 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
 
-# Next puts a hash of the content in these names, so a file never changes.
-/_next/static/*
-  Cache-Control: public, max-age=31536000, immutable
+# No long Cache-Control for /_next/static/*, although those names are hashed: it
+# would also go on the 404 for a file that isn't there. A page loaded while a
+# deploy is rolling out can ask for one, and the browser would then keep that 404.
 
 # Browsers' built-in PDF viewers can trip over a page CSP; the resume has been
 # hard enough to open on some phones already.
