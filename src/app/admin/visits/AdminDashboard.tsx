@@ -3,9 +3,10 @@
 import { ReactNode, useEffect, useState } from "react";
 import type { Visit } from "@/lib/visits";
 
-// Same URL as before: /admin/visits?token=<ADMIN_TOKEN>. The page is static;
-// the token is checked by the API when data is fetched. ?view= and ?page= keep
-// the current tab and page across reloads, and ?bots=hide hides likely bots.
+// Open as /admin/visits#token=<ADMIN_TOKEN>. Browsers never send what's after the
+// #, so the token stays out of referrers and logs. The page is static; the API
+// checks the token when data is fetched. ?view= and ?page= keep the current tab
+// and page across reloads, and ?bots=hide hides likely bots.
 
 type View = "visits" | "keyboard" | "touch";
 
@@ -48,11 +49,22 @@ interface Nav {
   hideBots: boolean;
 }
 
+// Old bookmarks have ?token=; move it after the # before anything can send it on.
+function moveTokenToHash() {
+  const q = new URLSearchParams(location.search);
+  const token = q.get("token");
+  if (token === null) return;
+  q.delete("token");
+  const search = q.size ? `?${q}` : "";
+  history.replaceState(null, "", `${location.pathname}${search}#${new URLSearchParams({ token })}`);
+}
+
 function readUrl(): Nav {
   const q = new URLSearchParams(location.search);
   const view = VIEWS.some((v) => v.id === q.get("view")) ? (q.get("view") as View) : "visits";
   const page = Math.max(1, parseInt(q.get("page") ?? "1", 10) || 1);
-  return { token: q.get("token") ?? "", view, page, hideBots: q.get("bots") === "hide" };
+  const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
+  return { token, view, page, hideBots: q.get("bots") === "hide" };
 }
 
 function apiUrl({ view, page, hideBots }: Nav): string {
@@ -72,6 +84,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const read = () => setNav(readUrl());
+    moveTokenToHash();
     read();
     addEventListener("popstate", read);
     return () => removeEventListener("popstate", read);
@@ -105,7 +118,7 @@ export default function AdminDashboard() {
     q.set("page", String(page));
     if (hideBots) q.set("bots", "hide");
     else q.delete("bots");
-    history.pushState(null, "", `?${q}`);
+    history.pushState(null, "", `?${q}${location.hash}`);
     setNav({ ...nav, view, page, hideBots });
     scrollTo({ top: 0 });
   };
@@ -130,7 +143,7 @@ export default function AdminDashboard() {
             className={`border px-3 py-1 rounded text-sm transition-colors ${
               nav.view === v.id
                 ? "border-current font-bold"
-                : "border-slate-600 opacity-60 hover:opacity-100"
+                : "border-rule opacity-85 hover:opacity-100"
             }`}
           >
             {v.label}
@@ -156,7 +169,7 @@ export default function AdminDashboard() {
         )}
       </div>
 
-      {state.status === "loading" && <p className="opacity-50">Loading…</p>}
+      {state.status === "loading" && <p className="opacity-85">Loading…</p>}
       {state.status === "error" && <p>Couldn&apos;t load {label.toLowerCase()}.</p>}
 
       {data && (
@@ -170,7 +183,7 @@ export default function AdminDashboard() {
             )}
           </div>
           {data.items.length === 0 && (
-            <p className="mt-8 opacity-50">
+            <p className="mt-8 opacity-85">
               {data.total > 0
                 ? "Nothing on this page."
                 : nav.view === "visits"
@@ -205,7 +218,7 @@ function Pager({
   if (total <= per && page === 1) return null;
   const first = Math.min(total, (page - 1) * per + 1);
   const last = Math.min(total, page * per);
-  const btn = "border border-slate-600 px-2 py-0.5 rounded disabled:opacity-30 enabled:hover:border-current";
+  const btn = "border border-rule px-2 py-0.5 rounded disabled:opacity-30 enabled:hover:border-current";
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-2 my-4 text-sm font-mono">
       <button className={btn} disabled={page <= 1} onClick={() => onGo(1)} aria-label="First page">
@@ -214,7 +227,7 @@ function Pager({
       <button className={btn} disabled={page <= 1} onClick={() => onGo(page - 1)} aria-label="Previous page">
         ‹ Prev
       </button>
-      <span className="px-2 opacity-70">
+      <span className="px-2 opacity-85">
         Page {page} of {pages} · {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}
       </span>
       <button className={btn} disabled={page >= pages} onClick={() => onGo(page + 1)} aria-label="Next page">
@@ -266,7 +279,7 @@ function CopyRow({ cells }: { cells: string[] }) {
         aria-label={label}
         title={label}
         className={`block p-0.5 rounded transition-opacity ${
-          state === "copied" ? "text-green-400" : state === "failed" ? "text-red-400" : "opacity-40 hover:opacity-100"
+          state === "copied" ? "text-green-700 dark:text-green-400" : state === "failed" ? "text-red-700 dark:text-red-400" : "opacity-40 hover:opacity-100"
         }`}
       >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
@@ -288,7 +301,7 @@ function VisitsTable({ visits }: { visits: Visit[] }) {
   return (
     <table className="w-full text-sm font-mono border-collapse">
       <thead>
-        <tr className="text-left border-b border-slate-600">
+        <tr className="text-left border-b border-rule">
           <th className="pb-2 pr-3 w-0">
             <span className="sr-only">Copy</span>
           </th>
@@ -316,31 +329,31 @@ function VisitsTable({ visits }: { visits: Visit[] }) {
           // The copied row also says what tripped the bot tag and which network it came from.
           const copied = [...cells, v.bot ? `bot: ${v.bot}` : "", dash(v.network)];
           return (
-            <tr key={i} className="border-b border-slate-700 hover:bg-slate-800 align-top">
+            <tr key={i} className="border-b border-rule hover:bg-rule align-top">
               <CopyRow cells={copied} />
-              <td className="py-1.5 pr-4 whitespace-nowrap opacity-70">{cells[0]}</td>
+              <td className="py-1.5 pr-4 whitespace-nowrap opacity-85">{cells[0]}</td>
               <td className="py-1.5 pr-4">
                 {v.bot && (
                   <span
-                    className="inline-block align-middle max-w-[8rem] truncate rounded border border-amber-500/60 px-1.5 text-xs leading-5 text-amber-400"
+                    className="inline-block align-middle max-w-[8rem] truncate rounded border border-star/60 px-1.5 text-xs leading-5 text-star"
                     title={`Likely bot: ${v.bot}${v.network ? ` · ${v.network}` : ""}`}
                   >
                     {v.bot}
                   </span>
                 )}
               </td>
-              <td className={`py-1.5 pr-4 whitespace-nowrap ${v.bot ? "opacity-60" : ""}`}>{cells[1]}</td>
-              <td className="py-1.5 pr-4 opacity-70" title={v.network || undefined}>
+              <td className={`py-1.5 pr-4 whitespace-nowrap ${v.bot ? "opacity-85" : ""}`}>{cells[1]}</td>
+              <td className="py-1.5 pr-4 opacity-85" title={v.network || undefined}>
                 {cells[2]}
               </td>
               <td className="py-1.5 pr-4 whitespace-nowrap">{cells[3]}</td>
-              <td className="py-1.5 pr-4 opacity-70">
+              <td className="py-1.5 pr-4 opacity-85">
                 {/* One line; the full referrer is in the tooltip and the copied row. */}
                 <div className="max-w-[12rem] truncate" title={cells[4]}>
                   {cells[4]}
                 </div>
               </td>
-              <td className="py-1.5 w-full min-w-[12rem] opacity-60 text-xs">
+              <td className="py-1.5 w-full min-w-[12rem] opacity-85 text-xs">
                 {/* Fills the rest of the row on one line; the copy button has the full text. */}
                 <div className="w-0 min-w-full truncate" title={cells[5]}>
                   {cells[5]}
@@ -360,7 +373,7 @@ function ScoresTable({ scores }: { scores: AdminScore[] }) {
   return (
     <table className="w-full text-sm font-mono border-collapse tabular-nums">
       <thead>
-        <tr className="text-left border-b border-slate-600">
+        <tr className="text-left border-b border-rule">
           <th className="pb-2 pr-3 w-0">
             <span className="sr-only">Copy</span>
           </th>
@@ -374,7 +387,7 @@ function ScoresTable({ scores }: { scores: AdminScore[] }) {
       </thead>
       <tbody>
         {scores.map((s) => (
-          <tr key={s.id} className="border-b border-slate-700 hover:bg-slate-800">
+          <tr key={s.id} className="border-b border-rule hover:bg-rule">
             <CopyRow
               cells={[
                 String(s.rank),
@@ -385,12 +398,12 @@ function ScoresTable({ scores }: { scores: AdminScore[] }) {
                 dash(s.ip_hash),
               ]}
             />
-            <td className="py-1.5 pr-4 text-right opacity-70">{s.rank}</td>
+            <td className="py-1.5 pr-4 text-right opacity-85">{s.rank}</td>
             <td className="py-1.5 pr-4 font-bold">{s.initials}</td>
             <td className="py-1.5 pr-4 text-right">{s.score.toLocaleString()}</td>
-            <td className="py-1.5 pr-4 whitespace-nowrap opacity-70">{new Date(s.ts).toLocaleString()}</td>
+            <td className="py-1.5 pr-4 whitespace-nowrap opacity-85">{new Date(s.ts).toLocaleString()}</td>
             <td className="py-1.5 pr-4 whitespace-nowrap">{place(s.city, s.country)}</td>
-            <td className="py-1.5 opacity-50 text-xs" title={s.ip_hash}>
+            <td className="py-1.5 opacity-85 text-xs" title={s.ip_hash}>
               {s.ip_hash ? s.ip_hash.slice(0, 12) : "—"}
             </td>
           </tr>

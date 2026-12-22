@@ -65,6 +65,8 @@ export function useKeyboardControls(dispatch: Dispatch, onSteer: () => void) {
         event.preventDefault();
         onSteerRef.current();
         dispatch({ type: "turn", direction });
+      } else if (event.repeat) {
+        // Holding P or R down counts once.
       } else if (key === "p") {
         dispatch({ type: "togglePause" });
       } else if (key === "r") {
@@ -76,66 +78,94 @@ export function useKeyboardControls(dispatch: Dispatch, onSteer: () => void) {
   }, [dispatch, onSteerRef]);
 }
 
-// Swipe to steer, tap to start, double-tap to pause, hold to restart. onSwipe
-// runs on every swipe.
+// How far a finger moves before it counts as a swipe, in pixels.
+const SWIPE = 20;
+const HOLD_MS = 600;
+const DOUBLE_TAP_MS = 300;
+
+// Swipe to steer, tap to start, double-tap to pause, hold still to restart. A
+// swipe steers as soon as it's long enough, so one drag can make several turns.
+// onSwipe runs on every swipe.
 export function useTouchControls(wrapperRef: RefObject<HTMLElement | null>, dispatch: Dispatch, onSwipe: () => void) {
   const onSwipeRef = useLatest(onSwipe);
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    let startX = 0, startY = 0;
+    // Where the current swipe is measured from; it moves along with every turn.
+    let x = 0, y = 0;
     let lastTapTime = 0;
-    let longPressTimer: ReturnType<typeof setTimeout> | undefined;
-    let longPressTriggered = false;
+    let holdTimer: ReturnType<typeof setTimeout> | undefined;
+    // Whether this touch has already done something, so lifting it isn't a tap.
+    let used = false;
 
     const handleTouchStart = (e: TouchEvent) => {
       if (inScoreboard(e.target)) return;
       e.preventDefault();
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      longPressTriggered = false;
-      longPressTimer = setTimeout(() => {
-        longPressTriggered = true;
+      clearTimeout(holdTimer);
+      x = e.touches[0].clientX;
+      y = e.touches[0].clientY;
+      used = false;
+      holdTimer = setTimeout(() => {
+        used = true;
         dispatch({ type: "reset" });
-      }, 600);
+      }, HOLD_MS);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (inScoreboard(e.target)) return;
+      const dx = e.touches[0].clientX - x;
+      const dy = e.touches[0].clientY - y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+      clearTimeout(holdTimer);
+      used = true;
+      x += dx;
+      y += dy;
+      onSwipeRef.current();
+      const direction: Direction = Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? "right" : "left")
+        : (dy > 0 ? "down" : "up");
+      dispatch({ type: "turn", direction });
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
       if (inScoreboard(e.target)) return;
-      clearTimeout(longPressTimer);
-      if (longPressTriggered) return;
-
-      const dx = e.changedTouches[0].clientX - startX;
-      const dy = e.changedTouches[0].clientY - startY;
-
-      if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
-        // Tap — check for double tap
-        const now = Date.now();
-        if (now - lastTapTime < 300) {
-          dispatch({ type: "togglePause" });
-          lastTapTime = 0;
-        } else {
-          dispatch({ type: "start" });
-          lastTapTime = now;
-        }
+      clearTimeout(holdTimer);
+      if (used) return;
+      const now = Date.now();
+      if (now - lastTapTime < DOUBLE_TAP_MS) {
+        dispatch({ type: "togglePause" });
+        lastTapTime = 0;
       } else {
-        // Swipe
-        onSwipeRef.current();
-        const direction: Direction = Math.abs(dx) > Math.abs(dy)
-          ? (dx > 0 ? "right" : "left")
-          : (dy > 0 ? "down" : "up");
-        dispatch({ type: "turn", direction });
+        dispatch({ type: "start" });
+        lastTapTime = now;
       }
     };
 
+    const handleTouchCancel = () => clearTimeout(holdTimer);
+
     wrapper.addEventListener("touchstart", handleTouchStart, { passive: false });
+    wrapper.addEventListener("touchmove", handleTouchMove, { passive: true });
     wrapper.addEventListener("touchend", handleTouchEnd);
+    wrapper.addEventListener("touchcancel", handleTouchCancel);
     return () => {
-      clearTimeout(longPressTimer);
+      clearTimeout(holdTimer);
       wrapper.removeEventListener("touchstart", handleTouchStart);
+      wrapper.removeEventListener("touchmove", handleTouchMove);
       wrapper.removeEventListener("touchend", handleTouchEnd);
+      wrapper.removeEventListener("touchcancel", handleTouchCancel);
     };
   }, [wrapperRef, dispatch, onSwipeRef]);
+}
+
+// Pauses a running game when its tab is hidden.
+export function usePauseWhenHidden(dispatch: Dispatch) {
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) dispatch({ type: "pause" });
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [dispatch]);
 }
 
 // The loop: every animation frame, run however many steps the time since the

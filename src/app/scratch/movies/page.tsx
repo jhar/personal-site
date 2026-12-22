@@ -1,15 +1,14 @@
-import type { Metadata } from "next";
+import Page from "@/components/Page";
+import { pageMetadata } from "@/lib/metadata";
 import RecentMovies from "./RecentMovies";
 
-export const metadata: Metadata = {
-  title: "Recently Watched Movies",
-};
+export const metadata = pageMetadata({ title: "Recently Watched Movies", description: "Movies Justin Harrison has watched lately, from Letterboxd.", path: "/scratch/movies" });
 
 export default function Movies() {
   return (
-    <div className="max-w-5xl pb-20 mx-auto w-[86%]">
+    <Page>
       <h1 className="mb-4 text-lg">Recently Watched Movies</h1>
       <RecentMovies />
-    </div>
+    </Page>
   );
 }

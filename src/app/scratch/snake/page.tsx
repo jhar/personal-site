@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/metadata";
 import SnekVG from "@/components/SnekVG";
 
-export const metadata: Metadata = {
-  title: "Snake",
-  alternates: { canonical: "/scratch/snake" },
-};
+export const metadata = pageMetadata({ title: "Snake", path: "/scratch/snake" });
 
 export default function Snake() {
-  return <SnekVG />;
+  return (
+    <>
+      <h1 className="sr-only">Snek-VG</h1>
+      <SnekVG />
+    </>
+  );
 }

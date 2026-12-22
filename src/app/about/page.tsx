@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
+import Page from "@/components/Page";
+import TextLink from "@/components/TextLink";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = {
-  title: "About",
-  alternates: { canonical: "/about" },
-};
+export const metadata = pageMetadata({ title: "About", path: "/about" });
 
 export default function About() {
   return (
-    <div className="max-w-5xl pb-20 mx-auto w-[86%]">
+    <Page>
+      <h1 className="sr-only">About</h1>
       <p className="mb-8">
         I&apos;m a software engineer experienced with cloud infrastructure, dev ops,
         full stack development for web and mobile, E2E and integration testing,
@@ -16,13 +16,12 @@ export default function About() {
       <p className="mb-8">
         My academic background is in cognitive science and conceptual art. In a
         past life, I wanted to be a neuroscientist who helped study the{" "}
-        <a
-          className="hover:animate-pulse hover:text-link-hover text-link"
+        <TextLink
           href="https://www.researchgate.net/publication/233556531_The_Science_of_Art_A_Neurological_Theory_of_Aesthetic_Experience"
           target="_blank"
         >
           neurological foundations of visual art
-        </a>.
+        </TextLink>.
       </p>
       <p className="mb-2">
         Outside of work, I rotate through a handful of hobbies and interests,
@@ -48,13 +47,12 @@ export default function About() {
 
       <p className="mb-8">
         I recently shipped{" "}
-        <a
-          className="hover:animate-pulse hover:text-link-hover text-link"
+        <TextLink
           href="https://opfitness.app"
           target="_blank"
         >
           OP Fitness
-        </a>. I&apos;ve never enjoyed fitness or strength training logging apps because I always
+        </TextLink>. I&apos;ve never enjoyed fitness or strength training logging apps because I always
         felt that they couldn&apos;t adequately model complex training approaches, and that you would
         end up adjusting around the app instead of the other way around. OP (onus progressivum) is meant to be
         as flexible as possible in that respect, and also formalizes a variety of novel approaches to PR tracking
@@ -62,7 +60,7 @@ export default function About() {
         Discord, and calculator usage.
       </p>
 
-      <h3 className="mb-2 text-lg">Gym bests*</h3>
+      <h2 className="mb-2 text-lg">Gym bests*</h2>
       {/* Drawn by OP Fitness from my log (Account → Placard there picks the lifts): the
           narrow drawing on a phone, the wide one otherwise. */}
       <picture>
@@ -78,7 +76,6 @@ export default function About() {
         * I&apos;m working with a lower extremity disability that skews upper/lower
         ratio from what you might expect.
       </span>
-
-    </div>
+    </Page>
   );
 }

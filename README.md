@@ -15,9 +15,10 @@ browser ──► Cloudflare Worker ──┬─► static assets      Next.js e
 
 | Path                | What it does                                                         |
 | ------------------- | -------------------------------------------------------------------- |
-| `/api/visit`        | Records a page view. Called by the site on every page view. At most 120 per IP and 1,000 overall per hour (429 beyond that). |
+| `/api/visit`        | Records a page view. Called by the site on every page view. At most 120 per client (an IPv4 address or IPv6 /64) and 1,000 overall per hour (429 beyond that). |
 | `/api/letterboxd`   | Recent movies from Letterboxd RSS, cached 15 minutes in D1.          |
-| `/api/admin/visits` | Newest 500 visits, for `/admin/visits?token=...`.                    |
+| `/api/admin/visits` | Visits, newest first, 100 a page, for `/admin/visits#token=...`.     |
+| `/api/admin/snek`   | Every Snek-VG score, ranked, for the same page.                     |
 | `/api/snek/games`   | POST: a signed one-time token for a new Snek-VG game.               |
 | `/api/snek/scores`  | GET: top 10 Snek-VG scores each for keyboard and touch. POST: save one (see api/src/site_api/snek.py). |
 
@@ -56,7 +57,7 @@ to the Python Worker on port 8787. The Worker uses a local D1 database (SQLite
 under `.wrangler/`), created and migrated on startup, so visits persist between
 runs. Wrangler downloads the Python runtime the first time.
 
-The admin page is at http://localhost:3000/admin/visits?token=dev-token.
+The admin page is at http://localhost:3000/admin/visits#token=dev-token.
 
 To check the production build the way Cloudflare serves it (static assets and
 the Worker together, on one port):

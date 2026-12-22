@@ -1,6 +1,6 @@
 import { Canvas2DRenderer } from './canvas2d-renderer';
 import { mixInto, parseColor, type RGBA } from './color';
-import { createQuadList, pushQuad, type Renderer } from './renderer';
+import { createQuadList, pushQuad, QUAD_STRIDE, type Renderer } from './renderer';
 import {
   centredGrid,
   createGrid,
@@ -178,6 +178,8 @@ function defined<T extends object>(o: T): Partial<T> {
 }
 
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
+/** How often the grain changes while nothing else does, like film at 24 fps. */
+const GRAIN_MS = 1000 / 24;
 const SWEEP_STAGGER = 0.2;
 const WHITE: RGBA = [1, 1, 1, 1];
 
@@ -228,6 +230,10 @@ export class TetrominoVisualizer {
   private shuffleSeed = 0;
 
   private quads = createQuadList();
+  /** What the last rendered frame was drawn from, to skip identical ones. */
+  private lastQuads = new Float32Array(0);
+  private lastRender = -Infinity;
+  private dirty = true;
   private h = new Float32Array(1);
   private hPiece = new Int8Array(1);
   private hScale = new Float32Array(1);
@@ -367,8 +373,11 @@ export class TetrominoVisualizer {
     this.usesCssVars = [...Object.values(t), ...Object.values(c)].some((v) => v.includes('var('));
     const style = this.usesCssVars ? getComputedStyle(this.canvas) : null;
     const read = (v: string) => cssColor(style ? resolveVars(v, style) : v);
+    const background = read(t.background);
+    // Cell colours are compared frame by frame; the background isn't.
+    if (background.some((v, i) => v !== this.theme?.background[i])) this.dirty = true;
     this.theme = {
-      background: read(t.background),
+      background,
       cell: read(t.cell),
       emptyCell: read(t.emptyCell),
       hoverCell: read(t.hoverCell),
@@ -419,7 +428,10 @@ export class TetrominoVisualizer {
     });
 
     const onLost = (e: Event) => e.preventDefault();
-    const onRestored = () => (this.renderer as WebGLRenderer).init?.();
+    const onRestored = () => {
+      (this.renderer as WebGLRenderer).init?.();
+      this.dirty = true;
+    };
     on('webglcontextlost', onLost);
     on('webglcontextrestored', onRestored);
 
@@ -502,6 +514,7 @@ export class TetrominoVisualizer {
     }
     // Resizing the canvas clears it, and ResizeObserver runs after this frame's
     // animation callback, so redraw now or the frame is painted blank.
+    this.dirty = true;
     this.draw();
   }
 
@@ -598,7 +611,7 @@ export class TetrominoVisualizer {
 
   private timing() {
     const o = this.opts;
-    const reduced = o.respectReducedMotion && this.reducedMotion?.matches;
+    const reduced = this.isReduced();
     const enter = reduced ? 0 : Math.max(0, o.enterMs);
     const hold = reduced ? Math.max(900, o.holdMs) : Math.max(0, o.holdMs);
     const exit = reduced ? 0 : Math.max(0, o.exitMs);
@@ -768,7 +781,25 @@ export class TetrominoVisualizer {
         this.drawCell(i, h, base, lit, inner, radiusFrac, glow, glowPx);
       }
     }
-    this.renderer.render(q, { background: th.background, grain: this.opts.grain, time: this.elapsed / 1000 });
+    if (!this.needsRender()) return;
+    this.renderer.render(q, { background: th.background, grain: this.opts.grain, time: this.lastRender / 1000 });
+  }
+
+  /** Whether this frame's cells differ from the last one drawn, or its grain is due to move. */
+  private needsRender(): boolean {
+    const used = this.quads.data.subarray(0, this.quads.count * QUAD_STRIDE);
+    const same = used.length === this.lastQuads.length && used.every((v, i) => v === this.lastQuads[i]);
+    const grainMoves = this.opts.grain > 0 && this.renderer.kind === 'webgl' && !this.isReduced();
+    const grainDue = grainMoves && this.elapsed - this.lastRender >= GRAIN_MS;
+    if (same && !grainDue && !this.dirty) return false;
+    if (!same) this.lastQuads = used.slice();
+    this.dirty = false;
+    if (grainMoves || this.lastRender < 0) this.lastRender = this.elapsed;
+    return true;
+  }
+
+  private isReduced(): boolean {
+    return this.opts.respectReducedMotion && !!this.reducedMotion?.matches;
   }
 
   private drawCell(

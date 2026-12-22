@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/metadata";
 import TetrominoViz from "@/components/TetrominoViz";
 import { location } from "./resume/resume";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export const metadata = pageMetadata({ path: "/" });
 
 // Structured data so search engines can tie the site to Justin, his location
 // and his other profiles. Not shown on the page.
@@ -40,6 +38,7 @@ const vizTheme = {
 export default function Home() {
   return (
     <div className="absolute top-32 left-0 right-0 bottom-11">
+      <h1 className="sr-only">Justin Harrison, software engineer</h1>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Hamburger from "./Hamburger";
 import Mobile from "./Mobile";
 import { links } from "./links";
@@ -9,6 +9,8 @@ import NavAnchor from "./NavAnchor";
 export default function Nav() {
   const [animated, setAnimated] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
+
+  const button = useRef<HTMLButtonElement>(null);
 
   const toggle = () => {
     setAnimated(true);
@@ -26,14 +28,25 @@ export default function Nav() {
     return () => removeEventListener("resize", handleResize);
   }, []);
 
+  useEffect(() => {
+    if (!showPanel) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setShowPanel(false);
+      button.current?.focus();
+    }
+    addEventListener("keydown", handleKey);
+    return () => removeEventListener("keydown", handleKey);
+  }, [showPanel]);
+
   return (
-    <div className="box-border font-nav mx-0">
+    <header className="box-border font-nav mx-0">
       <div className="flex justify-between text-ink-strong h-32 items-center m-auto max-w-5xl min-w-[230px] w-[86%]">
         <span className="py-1 text-2xl sm:text-3xl [letter-spacing:var(--t-nav-tracking)]">
           JUSTIN HARRISON
         </span>
-        <Hamburger toggle={toggle} />
-        <nav className="flex-row h-full hidden items-center sm:flex">
+        <Hamburger ref={button} open={showPanel} controls="mobile-menu" toggle={toggle} />
+        <nav aria-label="Main" className="flex-row h-full hidden items-center sm:flex">
           {links.map((l) => (
             <NavAnchor
               key={l.text}
@@ -44,10 +57,11 @@ export default function Nav() {
         </nav>
       </div>
       <Mobile
+        id="mobile-menu"
         animated={animated}
         showPanel={showPanel}
         toggle={toggle}
       />
-    </div>
+    </header>
   );
 }
