@@ -1,7 +1,7 @@
 import { devices, expect, Page, test } from "@playwright/test";
 
 const PATHS = [
-  "/", "/about", "/projects", "/resume", "/scratch", "/scratch/snake", "/scratch/snake/scores", "/scratch/movies",
+  "/", "/about", "/resume", "/scratch", "/scratch/snake", "/scratch/snake/scores", "/scratch/movies",
   "/scratch/haiku", "/scratch/haiku/i-smell-gas-in-here",
 ];
 
@@ -116,7 +116,7 @@ test("light and dark follow the system until a visitor picks one", async ({ page
 
 test("the header fits the screen, whichever menu the header shows", async ({ page }) => {
   await fakeApi(page);
-  await page.goto("/projects");
+  await page.goto("/about");
   for (const width of [320, 640, 768, 895, 896, 1024]) {
     await page.setViewportSize({ width, height: 700 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `at ${width}px`).toBeLessThanOrEqual(width);

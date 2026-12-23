@@ -22,7 +22,13 @@ export default function Scratch() {
           </TextLink>{" "}
           is a Snake game I first wrote in vanilla JavaScript around 2019, then ported
           to Preact, and then ported again to React with Claude&apos;s help. Every version
-          has drawn the game in SVG.
+          has drawn the game in SVG. Keyboard and touch players each get{" "}
+          <TextLink
+            href="/scratch/snake/scores"
+          >
+            a scoreboard
+          </TextLink>
+          .
         </p>
         <p className="text-ink-strong mb-6">
           <TextLink
@@ -43,7 +49,7 @@ export default function Scratch() {
           it into JSON and caches it for 15 minutes, in memory and in a D1 database, so
           Letterboxd only gets asked a few times an hour.
         </p>
-        <p className="text-ink-strong">
+        <p className="text-ink-strong mb-6">
           I have a minor history of writing haiku,{" "}
           <TextLink
             href="/scratch/haiku"
@@ -51,6 +57,18 @@ export default function Scratch() {
             this
           </TextLink>{" "}
           is not all of them.
+        </p>
+        <p className="text-ink-strong">
+          This site is Next.js, exported as static files and served by Cloudflare Workers,
+          with that Python Worker and D1 database behind the API. Terraform manages the
+          infrastructure, and GitHub Actions tests every change before deploying it. The{" "}
+          <TextLink
+            href="https://github.com/jhar/personal-site"
+            target="_blank"
+          >
+            source
+          </TextLink>{" "}
+          is on GitHub.
         </p>
       </div>
     </div>
