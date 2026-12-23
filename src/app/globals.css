@@ -94,9 +94,6 @@
 }
 
 @theme inline {
-  /* The narrowest screen the header links fit on; below it they are in the
-   * hamburger menu. Nav/index.tsx has the same number. */
-  --breakpoint-nav: 56rem;
   --color-page: var(--t-page);
   --color-ink: var(--t-ink);
   --color-ink-strong: var(--t-ink-strong);
